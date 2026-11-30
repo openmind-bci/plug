@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- IronBCI-8 settings file: `IronBCIConfig.from_toml()` and the
+  `--ironbci-config` option of `stream --source ironbci` and
+  `examples/validate_ironbci.py` read the driver settings from a TOML file
+  (unknown keys and invalid values refused); command-line options override it.
+  Template with the current defaults: `config/ironbci.example.toml`.
 - `IronBCIConfig` gathers every assumption of the IronBCI-8 driver (BLE names,
   data characteristic, sampling rate, channel order, reference, gain, Vref,
   packet counter) in one place; `IronBCISource(config=...)`, the CLI and

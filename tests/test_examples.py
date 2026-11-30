@@ -132,3 +132,13 @@ def test_validate_ironbci_rejects_a_real_name(tmp_path: Path) -> None:
     process = run_validation(tmp_path, "--subject", "alice", "--yes")
     assert process.returncode == 2
     assert not (tmp_path / "validation").exists()
+
+
+def test_validate_ironbci_rejects_an_invalid_config_file(tmp_path: Path) -> None:
+    config = tmp_path / "ironbci.toml"
+    config.write_text("gain = -1.0\n", encoding="utf-8")
+    process = run_validation(
+        tmp_path, "--source", "ironbci", "--ironbci-config", str(config), "--yes", "--steps", "a"
+    )
+    assert process.returncode == 2
+    assert "gain must be positive" in process.stderr

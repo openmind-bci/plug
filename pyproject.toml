@@ -59,7 +59,7 @@ dev = [
 packages = ["src/openmind_plug"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src/", "tests/", "README.md", "LICENSE", "CHANGELOG.md"]
+include = ["src/", "tests/", "config/", "README.md", "LICENSE", "CHANGELOG.md"]
 
 # --- Lint & format ---------------------------------------------------------
 

@@ -217,6 +217,71 @@ def test_stream_ironbci_options_go_through_the_config(monkeypatch: pytest.Monkey
     assert (config.gain, config.counter, config.montage) == (24.0, True, "C")
 
 
+def test_stream_ironbci_reads_the_config_file_and_options_override_it(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import sys
+    import types
+    from importlib.machinery import ModuleSpec
+
+    from openmind_plug.sources import ironbci
+
+    fake_bleak = types.ModuleType("bleak")
+    fake_bleak.__spec__ = ModuleSpec("bleak", None)
+    fake_bleak.BleakClient = object  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
+    seen: list[ironbci.IronBCIConfig] = []
+    real_init = ironbci.IronBCISource.__init__
+
+    def spy_init(self: ironbci.IronBCISource, *args: object, **kwargs: object) -> None:
+        real_init(self, *args, **kwargs)  # type: ignore[arg-type]
+        seen.append(self.config)
+
+    async def not_found(names: tuple[str, ...], address: str | None, timeout: float) -> str:
+        raise ironbci.IronBCIError(f"no BLE device named {' or '.join(names)} found")
+
+    monkeypatch.setattr(ironbci.IronBCISource, "__init__", spy_init)
+    monkeypatch.setattr(ironbci, "_bleak_scan", not_found)
+    path = tmp_path / "ironbci.toml"
+    path.write_text(
+        'ble_names = ["FromFile"]\ngain = 24.0\nreference = "linked ears"\n', encoding="utf-8"
+    )
+    base = ["stream", "-s", "ironbci", "--no-keyboard", "--duration", "1"]
+    result = runner.invoke(app, [*base, "--ironbci-config", str(path)])
+    assert result.exit_code == 2
+    assert "no BLE device named FromFile" in result.output
+    result = runner.invoke(
+        app, [*base, "--ironbci-config", str(path), "--gain", "12", "--ble-name", "Unit7"]
+    )
+    assert "no BLE device named Unit7" in result.output
+    from_file, overridden = seen
+    assert (from_file.gain, from_file.reference, from_file.montage) == (24.0, "linked ears", "C")
+    assert (overridden.gain, overridden.ble_names, overridden.reference) == (
+        12.0,
+        ("Unit7",),
+        "linked ears",
+    )
+
+
+def test_stream_ironbci_rejects_an_invalid_config_file(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import sys
+    import types
+    from importlib.machinery import ModuleSpec
+
+    fake_bleak = types.ModuleType("bleak")
+    fake_bleak.__spec__ = ModuleSpec("bleak", None)
+    monkeypatch.setitem(sys.modules, "bleak", fake_bleak)
+    path = tmp_path / "ironbci.toml"
+    path.write_text("gian = 3.0\n", encoding="utf-8")
+    result = runner.invoke(
+        app, ["stream", "-s", "ironbci", "--no-keyboard", "--ironbci-config", str(path)]
+    )
+    assert result.exit_code == 2
+    assert "unknown key(s) ['gian']" in result.output
+
+
 def test_stream_replay_unknown_dataset() -> None:
     pytest.importorskip("moabb")
     result = runner.invoke(app, ["stream", "-s", "replay", "--dataset", "nope", "--no-keyboard"])
