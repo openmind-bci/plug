@@ -134,6 +134,29 @@ Options: `--ble-name`, `--ble-address`, `--gain` (default 1), `--ble-counter`.
 Without `--montage`, montage `C` is used; the montage must have 8 electrodes.
 See `docs/sources.md` for details.
 
+### Settings file
+
+The measured values will change several times during the validation. Rather than
+editing the code or repeating options, keep them in a TOML file **outside the
+repository** and pass it with `--ironbci-config`, to `stream` and to
+`examples/validate_ironbci.py` alike:
+
+```bash
+cp config/ironbci.example.toml ~/openmind-data/ironbci.toml   # then edit it
+openmind-plug stream --source ironbci --ironbci-config ~/openmind-data/ironbci.toml
+python examples/validate_ironbci.py --source ironbci --subject P01 \
+    --ironbci-config ~/openmind-data/ironbci.toml
+```
+
+The keys are the `IronBCIConfig` fields of the table above (`montage` by name,
+`ble_names` as a list); every key is optional and keeps its default when absent.
+Unknown keys, wrong types and invalid values (a gain of zero, an unknown montage)
+are refused with the file name. Command-line options (`--montage`, `--gain`,
+`--ble-name`, `--ble-counter`) override the file. Once a value is confirmed on
+the hardware, also change its default in `IronBCIConfig` and in the example file.
+
+From Python: `IronBCISource(config=IronBCIConfig.from_toml("ironbci.toml"))`.
+
 ## Alternative: relay PiEEG Server (local)
 
 If the BLE driver misbehaves, PiEEG Server can read the headset and publish an

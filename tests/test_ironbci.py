@@ -6,6 +6,7 @@ import builtins
 import logging
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -23,6 +24,7 @@ from openmind_plug.sources.ironbci import (
     PacketDecoder,
 )
 
+EXAMPLE_CONFIG = Path(__file__).resolve().parents[1] / "config" / "ironbci.example.toml"
 LSB_UV = 1e6 * 4.5 / (2**24 - 1)  # about 0.268 uV
 
 
@@ -320,6 +322,51 @@ class TestConfig:
     def test_invalid_values_are_refused(self, kwargs: dict[str, Any]) -> None:
         with pytest.raises(ValueError):
             IronBCIConfig(**kwargs)
+
+    def test_example_file_holds_the_defaults(self) -> None:
+        assert IronBCIConfig.from_toml(EXAMPLE_CONFIG) == IronBCIConfig()
+
+    def test_file_values_are_read_and_missing_keys_keep_defaults(self, tmp_path: Path) -> None:
+        path = tmp_path / "ironbci.toml"
+        path.write_text(
+            'ble_names = ["Unit7"]\nmontage = "a"\ngain = 24\ncounter = true\n'
+            'reference = "linked ears"\n',
+            encoding="utf-8",
+        )
+        config = IronBCIConfig.from_toml(path)
+        assert config == IronBCIConfig(
+            ble_names=("Unit7",), montage="a", gain=24.0, counter=True, reference="linked ears"
+        )
+        assert isinstance(config.gain, float)
+        source = make_source(FakeBLEEnvironment(), config=config)
+        assert source.info.labels[-1] == "Fp1"  # montage A, by name
+
+    @pytest.mark.parametrize(
+        ("content", "message"),
+        [
+            ("gain = 2.0\ngian = 3.0\n", "unknown key(s) ['gian']"),
+            ("gain = 0.0\n", "gain must be positive"),
+            ('gain = "high"\n', "gain must be a number"),
+            ("counter = 1\n", "counter must be true or false"),
+            ("srate = true\n", "srate must be a number"),
+            ('ble_names = "EAREEG"\n', "ble_names must be a list of strings"),
+            ("ble_names = []\n", "ble_names must name at least one device"),
+            ('montage = "Z"\n', "unknown montage 'Z'"),
+            ("reference = 3\n", "reference must be a string"),
+            ("gain = \n", "invalid TOML"),
+        ],
+    )
+    def test_invalid_files_are_refused(self, tmp_path: Path, content: str, message: str) -> None:
+        path = tmp_path / "ironbci.toml"
+        path.write_text(content, encoding="utf-8")
+        with pytest.raises(ValueError) as info:
+            IronBCIConfig.from_toml(path)
+        assert str(path) in str(info.value)
+        assert message in str(info.value)
+
+    def test_missing_file_is_refused(self, tmp_path: Path) -> None:
+        with pytest.raises(ValueError, match="cannot read the IronBCI config"):
+            IronBCIConfig.from_toml(tmp_path / "absent.toml")
 
     def test_source_uses_only_the_config(self) -> None:
         from openmind_plug.montage import Montage

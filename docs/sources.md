@@ -419,6 +419,8 @@ openmind-plug stream --source ironbci --ble-address <address>
 - `--ble-counter` declares an assumed one-byte packet counter at the start of
   each notification and enables lost-packet detection (the vendor documents no
   counter).
+- `--ironbci-config file.toml` reads every driver setting from a TOML file
+  (template: `config/ironbci.example.toml`); the options above override it.
 - **Timestamps.** The first notification anchors the LSL clock once; samples are
   then stamped `t0 + index / srate`, skipping the samples of lost packets.
 - `list-sources` shows `ironbci` as `experimental` once `bleak` is installed.

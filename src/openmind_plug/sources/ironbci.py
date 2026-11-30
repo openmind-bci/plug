@@ -28,9 +28,11 @@ import asyncio
 import logging
 import queue
 import threading
+import tomllib
 from collections.abc import Awaitable, Callable
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
+from pathlib import Path
 from typing import Any, Final, Protocol
 
 import numpy as np
@@ -124,6 +126,67 @@ class IronBCIConfig:
                 raise ValueError(f"IronBCIConfig.{name} must be positive, got {value}")
         if not self.ble_names:
             raise ValueError("IronBCIConfig.ble_names must name at least one device")
+
+    @classmethod
+    def from_toml(cls, path: str | Path) -> IronBCIConfig:
+        """Read a config from a TOML file (see ``config/ironbci.example.toml``).
+
+        Every key is optional and named after a field; missing keys keep their
+        default. ``montage`` is a montage name and ``ble_names`` a list of names.
+
+        Raises:
+            ValueError: If the file cannot be read or parsed, holds an unknown
+                key, a value of the wrong type or an invalid value. The message
+                names the file.
+        """
+        path = Path(path)
+        try:
+            with path.open("rb") as file:
+                table = tomllib.load(file)
+        except OSError as error:
+            raise ValueError(f"cannot read the IronBCI config {path}: {error}") from error
+        except tomllib.TOMLDecodeError as error:
+            raise ValueError(f"invalid TOML in the IronBCI config {path}: {error}") from error
+        known = {field.name for field in fields(cls)}
+        unknown = sorted(set(table) - known)
+        if unknown:
+            raise ValueError(
+                f"unknown key(s) {unknown} in the IronBCI config {path}; known: {sorted(known)}"
+            )
+        values: dict[str, Any] = {}
+        for key, value in table.items():
+            try:
+                values[key] = _toml_value(key, value)
+            except ValueError as error:
+                raise ValueError(f"{path}: {error}") from None
+        try:
+            return cls(**values)
+        except ValueError as error:
+            raise ValueError(f"{path}: {error}") from None
+
+
+def _toml_value(key: str, value: object) -> Any:
+    """Check the type of one config value read from TOML and convert it."""
+    if key == "ble_names":
+        if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+            raise ValueError("ble_names must be a list of strings")
+        return tuple(value)
+    if key == "counter":
+        if not isinstance(value, bool):
+            raise ValueError("counter must be true or false")
+        return value
+    if key in ("srate", "gain", "vref", "scan_timeout"):
+        if isinstance(value, bool) or not isinstance(value, int | float):
+            raise ValueError(f"{key} must be a number")
+        return float(value)
+    if not isinstance(value, str):
+        raise ValueError(f"{key} must be a string")
+    if key == "montage":
+        try:
+            get_montage(value)
+        except KeyError as error:
+            raise ValueError(error.args[0]) from None
+    return value
 
 
 class IronBCIError(RuntimeError):

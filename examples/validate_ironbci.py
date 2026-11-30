@@ -5,7 +5,8 @@ headset has arrived, against the real one::
 
     uv run python examples/validate_ironbci.py --source synthetic --subject P01
     uv run python examples/validate_ironbci.py --source ironbci --subject P01 \
-        [--ble-name NAME | --ble-address ADDRESS] [--ble-counter]
+        [--ble-name NAME | --ble-address ADDRESS] [--ble-counter] \
+        [--ironbci-config ironbci.toml]
 
 Steps (select some with ``--steps a,b``; default: all):
 
@@ -30,7 +31,6 @@ validate the hardware; the reference detector lives in OpenMind Core.
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import datetime as dt
 import math
 import socket
@@ -589,7 +589,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--ble-name")
     parser.add_argument("--ble-address")
     parser.add_argument("--ble-counter", action="store_true")
-    parser.add_argument("--gain", type=float, default=1.0)
+    parser.add_argument("--gain", type=float, default=None, help="default 1, or the config file")
+    parser.add_argument(
+        "--ironbci-config",
+        type=Path,
+        default=None,
+        help="TOML driver settings (config/ironbci.example.toml); the options above override it",
+    )
     return parser
 
 
@@ -598,10 +604,18 @@ def build_source(args: argparse.Namespace) -> EEGSource:
         return SyntheticSource(montage="C", seed=args.seed)
     from openmind_plug.sources.ironbci import IronBCIConfig, IronBCISource
 
-    config = IronBCIConfig(montage="C", gain=args.gain, counter=args.ble_counter)
-    if args.ble_name:
-        config = dataclasses.replace(config, ble_names=(args.ble_name,))
-    return IronBCISource(address=args.ble_address, config=config)
+    config = (
+        IronBCIConfig()
+        if args.ironbci_config is None
+        else IronBCIConfig.from_toml(args.ironbci_config)
+    )
+    return IronBCISource(
+        name=args.ble_name,
+        address=args.ble_address,
+        gain=args.gain,
+        counter=args.ble_counter or None,
+        config=config,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -625,7 +639,12 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     steps: list[str] = args.steps
-    session = Session(build_source(args), args.yes, simulated=args.source == "synthetic")
+    try:
+        source = build_source(args)
+    except ValueError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
+    session = Session(source, args.yes, simulated=args.source == "synthetic")
     print(
         f"IronBCI-8 validation, source {args.source}, subject {args.subject}, "
         f"steps {','.join(steps)}"

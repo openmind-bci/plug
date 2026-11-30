@@ -1,0 +1,37 @@
+# IronBCI-8 driver settings (openmind-plug, experimental driver).
+#
+# Copy this file outside the repository, change the values measured during the
+# hardware validation (PLUG-090), then pass it to the driver:
+#
+#   openmind-plug stream --source ironbci --ironbci-config ironbci.toml
+#   python examples/validate_ironbci.py --source ironbci --ironbci-config ironbci.toml
+#
+# Every key is optional: a missing key keeps the default below. Unknown keys are
+# refused. Command-line options (--montage, --gain, --ble-name, --ble-counter)
+# override the file. The numbers refer to "Assumptions to check with the
+# headset" in docs/hardware/ironbci.md; all defaults are unverified.
+
+# 7. Advertised BLE names to look for (case-insensitive).
+ble_names = ["EAREEG", "IronBCI"]
+
+# GATT characteristic that notifies the samples.
+data_characteristic = "0000fe42-8e22-4541-9d4c-21edae82ed19"
+
+# 4. Sampling rate of the device clock in Hz, used for the timestamps.
+srate = 250.0
+
+# 5. Montage naming the 8 inputs in order (channel order): "A", "B" or "C".
+montage = "C"
+
+# 6. Reference of the recording, written in the stream metadata.
+reference = "unknown"
+
+# 1. Divisor applied to the ADC counts, and ADS1299 reference voltage in volts.
+gain = 1.0
+vref = 4.5
+
+# 2-3. Payloads start with a one-byte packet counter (enables lost-packet detection).
+counter = false
+
+# Seconds to look for the headset.
+scan_timeout = 10.0

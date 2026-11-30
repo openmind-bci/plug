@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import dataclasses
 import importlib.util
 import threading
 from collections.abc import Callable
@@ -280,12 +279,13 @@ def stream_command(
         ),
     ] = None,
     gain: Annotated[
-        float,
+        float | None,
         typer.Option(
             help="Divisor applied to the ADC counts (default 1, as the official scripts).",
+            show_default=False,
             rich_help_panel=_IRONBCI,
         ),
-    ] = 1.0,
+    ] = None,
     ble_counter: Annotated[
         bool,
         typer.Option(
@@ -295,6 +295,15 @@ def stream_command(
             rich_help_panel=_IRONBCI,
         ),
     ] = False,
+    ironbci_config: Annotated[
+        Path | None,
+        typer.Option(
+            help="TOML file with the IronBCI driver settings (see "
+            "config/ironbci.example.toml); the options above override it.",
+            show_default=False,
+            rich_help_panel=_IRONBCI,
+        ),
+    ] = None,
 ) -> None:
     """Stream an EEG source as the standard OpenMind LSL streams.
 
@@ -337,7 +346,7 @@ def stream_command(
         loop=loop,
         relay=_RelayOptions(lsl_name, lsl_type, lsl_source_id, unit, rename),
         brainflow=_BrainFlowOptions(board, tuple(board_param or ()), labels),
-        ironbci=_IronBCIOptions(ble_name, ble_address, gain, ble_counter),
+        ironbci=_IronBCIOptions(ble_name, ble_address, gain, ble_counter, ironbci_config),
     )
     info = built.info
     use_keyboard = source is SourceName.synthetic and (
@@ -781,8 +790,9 @@ def _build_brainflow(options: _BrainFlowOptions, montage: Montage | None) -> EEG
 class _IronBCIOptions:
     name: str | None = None
     address: str | None = None
-    gain: float = 1.0
+    gain: float | None = None
     counter: bool = False
+    config: Path | None = None
 
 
 def _is_ironbci_error(error: BaseException) -> bool:
@@ -802,10 +812,17 @@ def _build_ironbci(options: _IronBCIOptions, montage: Montage | None) -> EEGSour
         "IronBCI-8 driver is experimental: not validated on hardware yet.", fg=typer.colors.YELLOW
     )
     try:
-        config = IronBCIConfig(montage=montage or "C", gain=options.gain, counter=options.counter)
-        if options.name:
-            config = dataclasses.replace(config, ble_names=(options.name,))
-        source = IronBCISource(address=options.address, config=config)
+        config = IronBCIConfig()
+        if options.config is not None:
+            config = IronBCIConfig.from_toml(options.config)
+        source = IronBCISource(
+            name=options.name,
+            address=options.address,
+            montage=montage,
+            gain=options.gain,
+            counter=options.counter or None,
+            config=config,
+        )
     except ImportError:
         _fail(f"the ironbci source needs the ironbci extra: {IRONBCI_INSTALL}")
     except ValueError as error:
