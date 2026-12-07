@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- French translation of the getting-started guide
+  (`docs/fr/getting-started.md`), linked from the top of both language
+  versions. Code blocks, commands and identifiers stay identical to the
+  English guide.
 - IronBCI-8 settings file: `IronBCIConfig.from_toml()` and the
   `--ironbci-config` option of `stream --source ironbci` and
   `examples/validate_ironbci.py` read the driver settings from a TOML file
