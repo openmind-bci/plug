@@ -1,5 +1,7 @@
 # Getting started without a headset (5 minutes)
 
+**English** | [Français](fr/getting-started.md)
+
 This guide streams realistic synthetic EEG on your machine, checks it, and
 watches the motor-imagery effect live. No hardware, no download.
 
