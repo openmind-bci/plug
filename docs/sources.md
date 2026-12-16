@@ -110,6 +110,10 @@ A montage is the ordered list of electrodes wired to the amplifier inputs.
 | `B` | `C3, Cz, C4, CP3, CP4, Fp1, O1, O2` | SSVEP variant: occipital `O1`/`O2` instead of `FC3`/`FC4` |
 | **`C`** (default) | `FC3, FC4, C3, Cz, C4, CP3, CP4, CPz` | Motor imagery on eight motor electrodes (`CPz` for the feet area); the jaw clench of the `action` command is read on the same electrodes. Planned for the IronBCI-8 |
 
+`openmind-plug list-montages` prints the same list from the installed package:
+each montage name (the default one is marked), its electrodes in input order and
+its description.
+
 ```python
 from openmind_plug.montage import get_montage, position
 

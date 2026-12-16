@@ -1,4 +1,4 @@
-"""Tests for the ``openmind-plug`` command line (stream, list-sources, keyboard)."""
+"""Tests for the ``openmind-plug`` command line (stream, list-sources, list-montages, keyboard)."""
 
 from __future__ import annotations
 
@@ -29,6 +29,20 @@ def test_list_sources_shows_every_source() -> None:
     assert "experimental" in result.output or "needs" in result.output
 
 
+def test_list_montages_shows_every_montage_and_its_electrodes() -> None:
+    from openmind_plug.montage import DEFAULT_MONTAGE, MONTAGES
+
+    result = runner.invoke(app, ["list-montages"])
+    assert result.exit_code == 0
+    lines = result.output.splitlines()
+    assert len(lines) == len(MONTAGES)
+    for line, (name, montage) in zip(lines, MONTAGES.items(), strict=True):
+        assert line.split()[0] == name
+        assert ", ".join(montage.labels) in line
+        assert montage.description in line
+        assert ("(default)" in line) == (name == DEFAULT_MONTAGE)
+
+
 def test_list_sources_aligns_descriptions_with_an_unavailable_source(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -56,7 +70,7 @@ def test_source_status() -> None:
     assert _source_status(SOURCES[SourceName.brainflow]).startswith(expected)
 
 
-@pytest.mark.parametrize("command", ["stream", "check-stream", "list-sources"])
+@pytest.mark.parametrize("command", ["stream", "check-stream", "list-sources", "list-montages"])
 def test_every_command_has_help(command: str) -> None:
     result = runner.invoke(app, [command, "--help"])
     assert result.exit_code == 0

@@ -111,6 +111,20 @@ def list_sources() -> None:
         typer.echo(f"  {entry.description}{note}")
 
 
+@app.command("list-montages")
+def list_montages() -> None:
+    """List the named montages and their electrodes, in amplifier input order."""
+    from openmind_plug.montage import DEFAULT_MONTAGE, MONTAGES
+
+    names = {name: f"{name} (default)" if name == DEFAULT_MONTAGE else name for name in MONTAGES}
+    electrodes = {name: ", ".join(montage.labels) for name, montage in MONTAGES.items()}
+    name_width = max(len(text) for text in names.values())
+    electrode_width = max(len(text) for text in electrodes.values())
+    for name, montage in MONTAGES.items():
+        line = f"{names[name]:<{name_width}}  {electrodes[name]:<{electrode_width}}"
+        typer.echo(f"{line}  {montage.description}".rstrip())
+
+
 #: Keys of ``openmind_plug.sources.replay.DATASETS`` (kept in sync by a test).
 _DATASET_KEYS = "bnci2014_001, physionetmi, lee2019_mi, cho2017, schirrmeister2017"
 _REPLAY_INSTALL = 'pip install "openmind-plug[replay]"'

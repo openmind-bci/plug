@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `openmind-plug list-montages` lists the named montages: name (the default
+  one marked), electrodes in amplifier input order and description, in the
+  style of `list-sources`.
 - French translation of the getting-started guide
   (`docs/fr/getting-started.md`), linked from the top of both language
   versions. Code blocks, commands and identifiers stay identical to the
